@@ -10,6 +10,7 @@ Hereda settings.py. TODO lo sensible sale de variables de entorno:
     CSRF_TRUSTED_ORIGINS    → opcional, separados por coma (con https://)
     DB_SSL_REQUIRE          → "True" (default) en Render; "False" en Docker local
     FORCE_HTTPS             → "True" (default) en Render; "False" en Docker local
+    BREVO_API_KEY           → clave v3 de Brevo; si existe, los correos salen por Brevo
     EMAIL_BACKEND           → opcional; por defecto imprime los correos en el log
     RENDER_EXTERNAL_HOSTNAME→ la inyecta Render automáticamente
 """
@@ -120,6 +121,13 @@ LOGGING = {
     },
 }
 
-# ── CORREO (W17): SendGrid vía django-anymail ─────────────────────────────
-if SENDGRID_API_KEY:
+# ── CORREO (W17): Brevo vía django-anymail (antes SendGrid) ───────────────
+# Con BREVO_API_KEY en el entorno se usa Brevo. Si no existe, se conserva el
+# comportamiento anterior: SendGrid (si hay SENDGRID_API_KEY) y, si tampoco,
+# el backend definido arriba (imprime el correo en el log de Render).
+_BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '')
+if _BREVO_API_KEY:
+    ANYMAIL = {**ANYMAIL, 'BREVO_API_KEY': _BREVO_API_KEY}   # noqa: F405
+    EMAIL_BACKEND = 'anymail.backends.brevo.EmailBackend'
+elif SENDGRID_API_KEY:                                       # noqa: F405
     EMAIL_BACKEND = 'anymail.backends.sendgrid.EmailBackend'
