@@ -255,23 +255,30 @@ STRIPE_PUBLISHABLE_KEY = env('STRIPE_PUBLISHABLE_KEY', default='pk_test_placehol
 STRIPE_WEBHOOK_SECRET  = env('STRIPE_WEBHOOK_SECRET',  default='whsec_placeholder')
 
 # ── CORREO ELECTRÓNICO (W17) ──────────────────────────────────────────────
-# En desarrollo: backend de consola (imprime el correo en la terminal).
-# En producción: settings_prod.py activa anymail + SendGrid si existe
-#                SENDGRID_API_KEY.
+# Proveedor de correo: Brevo (antes SendGrid) vía django-anymail.
+#   - Con BREVO_API_KEY definida → se usa el backend de Brevo (envío real).
+#   - Sin BREVO_API_KEY (laboratorio) → backend de consola: el correo se
+#     imprime en la terminal.
+#   - Se puede forzar cualquier backend con la variable EMAIL_BACKEND.
 # En tests: Django usa SIEMPRE locmem (mail.outbox), sin importar esto.
-EMAIL_BACKEND = env(
-    'EMAIL_BACKEND',
-    default='django.core.mail.backends.console.EmailBackend'
-)
+BREVO_API_KEY    = env('BREVO_API_KEY', default='')
+SENDGRID_API_KEY = env('SENDGRID_API_KEY', default='')   # ya no se usa; se conserva por compatibilidad
 
-# Remitente visible. En SendGrid DEBE ser un "Sender" verificado
-# (Settings → Sender Authentication); si no, SendGrid responde 403.
+_EMAIL_BACKEND_POR_DEFECTO = (
+    'anymail.backends.brevo.EmailBackend'
+    if BREVO_API_KEY
+    else 'django.core.mail.backends.console.EmailBackend'
+)
+EMAIL_BACKEND = env('EMAIL_BACKEND', default=_EMAIL_BACKEND_POR_DEFECTO)
+
+# Remitente visible. En Brevo DEBE ser un remitente verificado
+# (Senders, Domains & IPs → Senders); si no, el envío se rechaza.
 DEFAULT_FROM_EMAIL = env(
     'DEFAULT_FROM_EMAIL',
     default='ERP Django <noreply@erp-django.com>'
 )
 # Remitente de los correos de error que Django envía a ADMINS
-# (por defecto 'root@localhost', que SendGrid rechazaría).
+# (por defecto 'root@localhost', que el proveedor rechazaría).
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 # Prefijo SOLO para mail_admins()/mail_managers() (errores del sistema);
@@ -291,9 +298,9 @@ SITE_URL = env(
     default=env('RENDER_EXTERNAL_URL', default='http://127.0.0.1:8000')
 ).rstrip('/')
 
-# django-anymail (SendGrid)
-SENDGRID_API_KEY = env('SENDGRID_API_KEY', default='')
+# django-anymail
 ANYMAIL = {
+    'BREVO_API_KEY':    BREVO_API_KEY,
     'SENDGRID_API_KEY': SENDGRID_API_KEY,
 }
 
